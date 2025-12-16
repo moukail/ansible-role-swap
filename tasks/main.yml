@@ -1,0 +1,39 @@
+- name: Create swap file (2 GiB)
+  ansible.builtin.command:
+    #cmd: dd if=/dev/zero of=/swapfile bs=1MiB count=2048
+    cmd: fallocate -l 2G /swapfile
+    creates: /swapfile
+
+- name: Set correct permissions on swap file
+  ansible.builtin.file:
+    path: /swapfile
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Check if swap is already initialized
+  ansible.builtin.command: file /swapfile
+  register: swapfile_type
+  changed_when: false
+
+- name: Make swap filesystem
+  ansible.builtin.command: mkswap /swapfile
+  when: "'swap file' not in swapfile_type.stdout"
+
+- name: Ensure swap entry exists in fstab
+  ansible.posix.mount:
+    name: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    dump: 0
+    passno: 0
+    state: present
+
+- name: Enable swap
+  ansible.builtin.command: swapon /swapfile
+  when: ansible_swaptotal_mb == 0
+
+- name: Show active swap
+  ansible.builtin.command: swapon --show
+  changed_when: false
